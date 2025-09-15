@@ -4,14 +4,48 @@
   <meta charset="UTF-8">
   <title>Primitive Cities: A Tribal Saga</title>
   <style>
-    body { font-family: serif; background: #efe8c2; color: #222; margin: 0; padding: 0; }
-    #game-container { max-width: 600px; margin: 40px auto; background: #fff8e0; padding: 2em; border-radius: 8px; box-shadow: 2px 2px 24px #c6b87b; }
-    .choices button { margin: 0.5em 0; }
+    body {
+      font-family: 'Serif', serif;
+      background: #f2e5cd;
+      color: #2e210d;
+      margin: 0; padding: 0;
+    }
+    #city-map-container {
+      width: 100vw;
+      min-height: 240px;
+      background: linear-gradient(to top, #e7c88c 80%, #b58b3a 100%);
+      overflow-x: auto;
+      border-bottom: 5px solid #c09b53;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+    }
+    #city-map {
+      display: block;
+      width: 960px;
+      height: 240px;
+      background: transparent;
+      image-rendering: pixelated;
+      margin: 0 auto;
+    }
+    #game-container {
+      max-width: 960px;
+      margin: 20px auto;
+      background: #fff8e0;
+      padding: 2em;
+      border-radius: 8px;
+      box-shadow: 2px 2px 24px #c6b87b;
+    }
+    .choices button { margin: 0.5em 0.5em 0.5em 0; }
+    #stats { margin-bottom: 1em; }
     #log { white-space: pre-wrap; margin: 1em 0; font-family: monospace; }
     #stats strong { display: inline-block; width: 100px; }
   </style>
 </head>
 <body>
+  <div id="city-map-container">
+    <canvas id="city-map" width="960" height="240"></canvas>
+  </div>
   <div id="game-container">
     <h1>Primitive Cities</h1>
     <div id="stats"></div>
@@ -20,32 +54,74 @@
   </div>
   <script>
     // --- Game constants (formulas) ---
-    const FOOD_PER_PERSON = 2; // consumption per year
-    const FARM_PRODUCTION = 50; // per farm per year
-    const WOOD_PER_CAMP = 30; // per lumber camp per year
-    const STONE_PER_QUARRY = 20; // per quarry per year
-    const GOLD_PER_PERSON = 0.5; // tax per person per year
-    const GOLD_PER_MINE = 10; // per mine per year
+    const FOOD_PER_PERSON = 2;
+    const FARM_PRODUCTION = 50;
+    const WOOD_PER_CAMP = 30;
+    const STONE_PER_QUARRY = 20;
+    const GOLD_PER_PERSON = 0.5;
+    const GOLD_PER_MINE = 10;
 
-    // --- Initial Game State ---
-    let year = 1;
-    let population = 100;
-    let food = 1000;
-    let wood = 500;
-    let stone = 250;
-    let gold = 100;
-    let morale = 50;
-
-    let farms = 5;
-    let lumberCamps = 2;
-    let quarries = 2;
-    let goldMines = 1;
-
+    // --- Game state ---
+    let year = 1, population = 100, food = 1000, wood = 500, stone = 250, gold = 100, morale = 50;
+    let farms = 5, lumberCamps = 2, quarries = 2, goldMines = 1;
     let log = "You are the chief of a small tribe. Lead them to glory!";
+
+    // --- Bitmap Art placeholders ---
+    // In production, replace these URLs with custom bronze age bitmaps!
+    const assets = {
+      background: 'https://i.imgur.com/7v8K5bI.png', // placeholder, solid color
+      house: 'https://i.imgur.com/2R0G1gZ.png',      // placeholder, simple hut
+      farm: 'https://i.imgur.com/1wH5w6V.png',       // placeholder, farm field
+      quarry: 'https://i.imgur.com/gE3VC2l.png',     // placeholder, stone quarry
+      camp: 'https://i.imgur.com/BQIJyUz.png',       // placeholder, wood camp
+      mine: 'https://i.imgur.com/y3nzH6H.png',       // placeholder, gold mine
+      // you can draw your own art and host or embed as base64!
+    };
+
+    // --- Load bitmaps ---
+    const loadedImages = {};
+    let imagesToLoad = Object.keys(assets).length;
+    for (const key in assets) {
+      const img = new window.Image();
+      img.onload = () => { loadedImages[key] = img; if (--imagesToLoad === 0) drawCityMap(); };
+      img.src = assets[key];
+    }
+
+    function drawCityMap() {
+      const canvas = document.getElementById('city-map');
+      const ctx = canvas.getContext('2d');
+      // Sky
+      ctx.fillStyle = "#c6e3f0";
+      ctx.fillRect(0, 0, canvas.width, 140);
+      // Ground
+      ctx.fillStyle = "#e7c88c";
+      ctx.fillRect(0, 140, canvas.width, 100);
+      // Draw Farms
+      for (let i = 0; i < farms; ++i) {
+        ctx.drawImage(loadedImages.farm, 60 + i * 70, 170, 48, 48);
+      }
+      // Draw Houses (population/12)
+      let houses = Math.ceil(population / 12);
+      for (let i = 0; i < houses; ++i) {
+        ctx.drawImage(loadedImages.house, 120 + i * 60, 120, 40, 40);
+      }
+      // Draw Lumber Camps
+      for (let i = 0; i < lumberCamps; ++i) {
+        ctx.drawImage(loadedImages.camp, 600 + i * 65, 170, 40, 40);
+      }
+      // Draw Quarries
+      for (let i = 0; i < quarries; ++i) {
+        ctx.drawImage(loadedImages.quarry, 400 + i * 65, 180, 40, 40);
+      }
+      // Draw Gold Mines
+      for (let i = 0; i < goldMines; ++i) {
+        ctx.drawImage(loadedImages.mine, 800 + i * 65, 180, 40, 40);
+      }
+    }
 
     // --- Render Functions ---
     function render() {
-      document.getElementById('stats').innerHTML = 
+      document.getElementById('stats').innerHTML =
         `<strong>Year:</strong> ${year}<br>
          <strong>Population:</strong> ${population}<br>
          <strong>Food:</strong> ${food}<br>
@@ -58,6 +134,7 @@
          <strong>Quarries:</strong> ${quarries}<br>
          <strong>Gold Mines:</strong> ${goldMines}`;
       document.getElementById('log').textContent = log;
+      if (imagesToLoad === 0) drawCityMap();
     }
 
     function choice(prompt, options) {
@@ -73,7 +150,6 @@
       });
     }
 
-    // --- Formula-driven production ---
     function produceResources() {
       let foodProduced = farms * FARM_PRODUCTION;
       let woodProduced = lumberCamps * WOOD_PER_CAMP;
@@ -88,9 +164,7 @@
       log += `\nProduced this year: +${foodProduced} Food, +${woodProduced} Wood, +${stoneProduced} Stone, +${goldProduced} Gold.`;
     }
 
-    // --- Consumption and Growth ---
     function consumeResources(foodAllocated) {
-      // Population eats
       let foodNeeded = population * FOOD_PER_PERSON;
       if (foodAllocated < foodNeeded) {
         let deficit = foodNeeded - foodAllocated;
@@ -100,7 +174,6 @@
         log += `\nNot enough food! ${starved} people starved.`;
       } else {
         morale += 4;
-        // Modest growth if well fed
         if (foodAllocated >= foodNeeded + 20) {
           let growth = Math.floor(Math.random() * 5) + 1;
           population += growth;
@@ -110,11 +183,9 @@
         }
       }
       food -= foodAllocated;
-      // Clamp values
       morale = Math.max(0, Math.min(100, morale));
     }
 
-    // --- Random Events ---
     function randomEvent() {
       const eventRoll = Math.random();
       if (eventRoll < 0.15) {
@@ -123,12 +194,12 @@
         food = Math.max(0, food - lost);
         morale -= 5;
       } else if (eventRoll < 0.25) {
-        log += "\nA traveling trader offers to trade 100 food for 50 stone.";
+        log += "\nA trader offers to trade 100 food for 50 stone.";
         choice("Do you trade 100 food for 50 stone?", [
           { text: "Trade", action: () => { food = Math.max(0, food-100); stone += 50; log += "\nYou trade food for stone."; nextYearPrompt(); } },
           { text: "Decline", action: () => { log += "\nYou decline the trade."; nextYearPrompt(); } }
         ]);
-        return true; // Wait for player response
+        return true;
       } else if (eventRoll < 0.4) {
         log += "\nRainy weather yields extra crops! Gain 100 food.";
         food += 100;
@@ -151,9 +222,7 @@
       return false;
     }
 
-    // --- Yearly Turn Sequence ---
     function nextYearPrompt() {
-      // Clamp values
       morale = Math.max(0, Math.min(100, morale));
       population = Math.max(0, population);
       food = Math.max(0, food);
@@ -183,13 +252,10 @@
       consumeResources(amount);
       year++;
       produceResources();
-
-      // Random event; if returns true, wait for event choice.
       if (randomEvent()) {
         render();
         return;
       }
-
       nextYearPrompt();
     }
 
