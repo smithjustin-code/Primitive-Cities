@@ -1,1 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Primitive Cities: A Tribal Saga</title>
+  <style>
+    body { font-family: serif; background: #efe8c2; color: #222; margin: 0; padding: 0; }
+    #game-container { max-width: 600px; margin: 40px auto; background: #fff8e0; padding: 2em; border-radius: 8px; box-shadow: 2px 2px 24px #c6b87b; }
+    .choices button { margin: 0.5em 0; }
+    #log { white-space: pre-wrap; margin: 1em 0; font-family: monospace; }
+    #stats strong { display: inline-block; width: 100px; }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <h1>Primitive Cities</h1>
+    <div id="stats"></div>
+    <div id="log"></div>
+    <div class="choices"></div>
+  </div>
+  <script>
+    // --- Game constants (formulas) ---
+    const FOOD_PER_PERSON = 2; // consumption per year
+    const FARM_PRODUCTION = 50; // per farm per year
+    const WOOD_PER_CAMP = 30; // per lumber camp per year
+    const STONE_PER_QUARRY = 20; // per quarry per year
+    const GOLD_PER_PERSON = 0.5; // tax per person per year
+    const GOLD_PER_MINE = 10; // per mine per year
 
+    // --- Initial Game State ---
+    let year = 1;
+    let population = 100;
+    let food = 1000;
+    let wood = 500;
+    let stone = 250;
+    let gold = 100;
+    let morale = 50;
+
+    let farms = 5;
+    let lumberCamps = 2;
+    let quarries = 2;
+    let goldMines = 1;
+
+    let log = "You are the chief of a small tribe. Lead them to glory!";
+
+    // --- Render Functions ---
+    function render() {
+      document.getElementById('stats').innerHTML = 
+        `<strong>Year:</strong> ${year}<br>
+         <strong>Population:</strong> ${population}<br>
+         <strong>Food:</strong> ${food}<br>
+         <strong>Wood:</strong> ${wood}<br>
+         <strong>Stone:</strong> ${stone}<br>
+         <strong>Gold:</strong> ${gold}<br>
+         <strong>Morale:</strong> ${morale}<br>
+         <strong>Farms:</strong> ${farms}<br>
+         <strong>Lumber Camps:</strong> ${lumberCamps}<br>
+         <strong>Quarries:</strong> ${quarries}<br>
+         <strong>Gold Mines:</strong> ${goldMines}`;
+      document.getElementById('log').textContent = log;
+    }
+
+    function choice(prompt, options) {
+      log += `\n\n${prompt}`;
+      render();
+      const choicesDiv = document.querySelector('.choices');
+      choicesDiv.innerHTML = '';
+      options.forEach(o => {
+        const btn = document.createElement('button');
+        btn.textContent = o.text;
+        btn.onclick = o.action;
+        choicesDiv.appendChild(btn);
+      });
+    }
+
+    // --- Formula-driven production ---
+    function produceResources() {
+      let foodProduced = farms * FARM_PRODUCTION;
+      let woodProduced = lumberCamps * WOOD_PER_CAMP;
+      let stoneProduced = quarries * STONE_PER_QUARRY;
+      let goldProduced = Math.floor(population * GOLD_PER_PERSON) + (goldMines * GOLD_PER_MINE);
+
+      food += foodProduced;
+      wood += woodProduced;
+      stone += stoneProduced;
+      gold += goldProduced;
+
+      log += `\nProduced this year: +${foodProduced} Food, +${woodProduced} Wood, +${stoneProduced} Stone, +${goldProduced} Gold.`;
+    }
+
+    // --- Consumption and Growth ---
+    function consumeResources(foodAllocated) {
+      // Population eats
+      let foodNeeded = population * FOOD_PER_PERSON;
+      if (foodAllocated < foodNeeded) {
+        let deficit = foodNeeded - foodAllocated;
+        let starved = Math.ceil(deficit / FOOD_PER_PERSON);
+        population = Math.max(0, population - starved);
+        morale -= 10;
+        log += `\nNot enough food! ${starved} people starved.`;
+      } else {
+        morale += 4;
+        // Modest growth if well fed
+        if (foodAllocated >= foodNeeded + 20) {
+          let growth = Math.floor(Math.random() * 5) + 1;
+          population += growth;
+          log += `\nYour people are well fed. Population grows by ${growth}.`;
+        } else {
+          log += "\nYour people are satisfied.";
+        }
+      }
+      food -= foodAllocated;
+      // Clamp values
+      morale = Math.max(0, Math.min(100, morale));
+    }
+
+    // --- Random Events ---
+    function randomEvent() {
+      const eventRoll = Math.random();
+      if (eventRoll < 0.15) {
+        log += "\nA harsh winter reduces your food stores.";
+        let lost = Math.floor(Math.random() * 200 + 100);
+        food = Math.max(0, food - lost);
+        morale -= 5;
+      } else if (eventRoll < 0.25) {
+        log += "\nA traveling trader offers to trade 100 food for 50 stone.";
+        choice("Do you trade 100 food for 50 stone?", [
+          { text: "Trade", action: () => { food = Math.max(0, food-100); stone += 50; log += "\nYou trade food for stone."; nextYearPrompt(); } },
+          { text: "Decline", action: () => { log += "\nYou decline the trade."; nextYearPrompt(); } }
+        ]);
+        return true; // Wait for player response
+      } else if (eventRoll < 0.4) {
+        log += "\nRainy weather yields extra crops! Gain 100 food.";
+        food += 100;
+      } else if (eventRoll < 0.55) {
+        log += "\nBandits steal 25 gold.";
+        gold = Math.max(0, gold - 25);
+        morale -= 4;
+      } else if (eventRoll < 0.7) {
+        log += "\nYour people hold a festival. Morale rises!";
+        morale += 8;
+        gold = Math.max(0, gold - 10);
+      } else if (eventRoll < 0.75) {
+        log += "\nA fire destroys 1 farm and 20 wood.";
+        if (farms > 0) farms--;
+        wood = Math.max(0, wood - 20);
+        morale -= 2;
+      } else {
+        log += "\nA quiet year passes.";
+      }
+      return false;
+    }
+
+    // --- Yearly Turn Sequence ---
+    function nextYearPrompt() {
+      // Clamp values
+      morale = Math.max(0, Math.min(100, morale));
+      population = Math.max(0, population);
+      food = Math.max(0, food);
+      wood = Math.max(0, wood);
+      stone = Math.max(0, stone);
+      gold = Math.max(0, gold);
+
+      if (population === 0) {
+        log += "\nYour tribe has perished. Game over!";
+        render();
+        document.querySelector('.choices').innerHTML = '';
+        return;
+      }
+      render();
+      choice("How much food do you allocate for your people this year?", [
+        { text: "Minimum (" + (population * FOOD_PER_PERSON) + ")", action: () => { allocateFood(population * FOOD_PER_PERSON); } },
+        { text: "Average (" + (population * FOOD_PER_PERSON + 20) + ")", action: () => { allocateFood(population * FOOD_PER_PERSON + 20); } },
+        { text: "Low (" + (Math.floor(population * FOOD_PER_PERSON * 0.8)) + ")", action: () => { allocateFood(Math.floor(population * FOOD_PER_PERSON * 0.8)); } }
+      ]);
+    }
+
+    function allocateFood(amount) {
+      if (food < amount) {
+        log += `\nNot enough food in storage! Allocating remaining food only.`;
+        amount = food;
+      }
+      consumeResources(amount);
+      year++;
+      produceResources();
+
+      // Random event; if returns true, wait for event choice.
+      if (randomEvent()) {
+        render();
+        return;
+      }
+
+      nextYearPrompt();
+    }
+
+    // --- Start game ---
+    render();
+    nextYearPrompt();
+  </script>
+</body>
+</html>
